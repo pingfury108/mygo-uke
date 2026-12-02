@@ -266,6 +266,62 @@ func TestAlignKeepsAllChartLinesFor570(t *testing.T) {
 	}
 }
 
+func TestAlignStartsAtSungLyricWhenVideoCoversChartSubset(t *testing.T) {
+	chart := &Sheet{Key: "G", Lines: []Line{
+		{Chords: marks("G", "Cm", "G", "Cm")},
+		{Lyrics: "天气冷暖不确定  每个人躲在人海里"},
+		{Lyrics: "相遇总是没道理  弄错后轻轻说对不起", Chords: marks("G", "Cm", "G", "Cm")},
+		{Lyrics: "没关系不论失去了什么 都没痕迹", Chords: marks("Em", "Bm", "C", "G")},
+		{Lyrics: "每一次让泪水流回心里 去灌溉梦想开出奇迹", Chords: marks("Em", "Bm", "Am", "D")},
+		{Lyrics: "我要的坚强不是谁的肩膀 怀抱是个不能停留的地方"},
+		{Lyrics: "这世界多拥挤 就有多匆忙 用所有的寂寞时光给自己鼓掌"},
+		{Lyrics: "我要的飞翔 不是借双翅膀 自由是个不能代替的远方"},
+		{Lyrics: "用旅途的孤单 来收获成长 直到遇见了你一起分享"},
+		{Chords: marks("G", "D", "Em", "G↓")},
+	}}
+	asr := []project.Line{
+		{
+			Start: 0.582, End: 16.252, Text: "相遇总是没道理  弄错后轻轻说对不起",
+			CharTimes: []float64{0.582, 1.182, 3.662, 4.102, 4.662, 5.262, 6.582, 6.582, 6.582, 8.372, 8.812, 9.252, 11.732, 12.132, 12.452, 12.932, 13.892, 14.372},
+		},
+		{
+			Start: 16.252, End: 28.132, Text: "没关系不论失去了什么 都没痕迹",
+			CharTimes: []float64{16.252, 16.652, 16.772, 18.132, 19.492, 20.092, 20.372, 21.372, 21.852, 22.292, 22.292, 24.252, 26.172, 27.412, 28.012},
+		},
+		{
+			Start: 31.671, End: 42.431, Text: "每一次让泪水流回心里 去灌溉梦想开出奇迹",
+			CharTimes: []float64{31.671, 31.911, 32.111, 34.151, 34.671, 35.111, 35.591, 36.551, 37.071, 37.511, 37.511, 38.791, 39.431, 39.831, 40.151, 40.511, 40.991, 41.431, 41.871, 42.311},
+		},
+	}
+
+	lines := Align(chart, asr, 46.6)
+	if len(lines) != 3 {
+		t.Fatalf("lines = %d, want 3: %+v", len(lines), lines)
+	}
+	if lines[0].Lyrics != "相遇总是没道理  弄错后轻轻说对不起" {
+		t.Fatalf("first line = %q", lines[0].Lyrics)
+	}
+	if math.Abs(lines[0].Start-0.582) > 0.001 || math.Abs(lines[0].End-16.252) > 0.001 {
+		t.Errorf("first span = %.3f-%.3f", lines[0].Start, lines[0].End)
+	}
+
+	chords := Chords(lines, 46.6)
+	if len(chords) == 0 || chords[0].Label != "G" || math.Abs(chords[0].Start-0.582) > 0.001 {
+		t.Fatalf("intro chords leaked: %+v", chords)
+	}
+
+	p := project.New("580")
+	p.Duration = 46.6
+	p.Lines = asr
+	Apply(p, chart)
+	if len(p.Lines) != 3 || p.Lines[0].Text != "相遇总是没道理  弄错后轻轻说对不起" {
+		t.Fatalf("applied lines = %+v", p.Lines)
+	}
+	if len(p.Chords) == 0 || p.Chords[0].Label != "G" || math.Abs(p.Chords[0].Start-0.582) > 0.001 {
+		t.Fatalf("applied chords = %+v", p.Chords)
+	}
+}
+
 func TestAlignSpansLinesAcrossUtterancesAndDropsUnsungRepeat(t *testing.T) {
 	chart := &Sheet{Lines: []Line{
 		{Lyrics: "好想能看到 你嘴角微笑 最好在下一秒 好想能听到 你轻声歌唱"},

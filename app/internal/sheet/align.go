@@ -383,7 +383,10 @@ func anchors(sheetLines []Line, asr []project.Line, duration float64) []span {
 		return spreadSpans(sheetLines, duration)
 	}
 
-	fillChordOnlySpans(sheetLines, out, duration)
+	first, last := lyricWindow(sheetLines, out)
+	leadingMissing := hasUnmatchedLyrics(sheetLines, out, 0, first)
+	trailingMissing := hasUnmatchedLyrics(sheetLines, out, last+1, len(sheetLines))
+	fillChordOnlySpans(sheetLines, out, duration, first, last, leadingMissing, trailingMissing)
 	fillLeadingSpans(sheetLines, out)
 	normalizeSpans(out, duration)
 	fillLineTimes(sheetLines, out, chart, pairs, asrChars)
@@ -510,9 +513,43 @@ func lcsPairs(chart []chartChar, asr []asrChar) []charPair {
 
 // fillChordOnlySpans gives instrumental chord rows a span between their
 // neighboring lyric lines. Apply still keeps them out of the subtitle list.
-func fillChordOnlySpans(lines []Line, out []span, duration float64) {
+func lyricWindow(lines []Line, out []span) (first, last int) {
+	first, last = -1, -1
+	for i, line := range lines {
+		if out[i].start < 0 || strings.TrimSpace(line.Lyrics) == "" {
+			continue
+		}
+		if first < 0 {
+			first = i
+		}
+		last = i
+	}
+	return first, last
+}
+
+func hasUnmatchedLyrics(lines []Line, out []span, from, to int) bool {
+	for i := from; i < to; i++ {
+		if strings.TrimSpace(lines[i].Lyrics) != "" && out[i].start < 0 {
+			return true
+		}
+	}
+	return false
+}
+
+func fillChordOnlySpans(
+	lines []Line, out []span, duration float64,
+	first, last int, leadingMissing, trailingMissing bool,
+) {
 	for i, line := range lines {
 		if out[i].start >= 0 || strings.TrimSpace(line.Lyrics) != "" {
+			continue
+		}
+		// A chord row outside the sung lyrics belongs to a part of the chart
+		// the video never reaches; leave it out instead of squeezing it in.
+		if i < first && leadingMissing {
+			continue
+		}
+		if i > last && trailingMissing {
 			continue
 		}
 		prev, next := -1, -1
@@ -535,16 +572,26 @@ func fillChordOnlySpans(lines []Line, out []span, duration float64) {
 		if next >= 0 {
 			end = out[next].start
 		}
-		if end <= start {
+		if end-start < minChordRowSpan(line) {
 			continue
 		}
 		out[i] = span{start: start, end: end}
 	}
 }
 
+func minChordRowSpan(line Line) float64 {
+	count := len(project.CleanChordMarks(line.Chords, line.Lyrics))
+	if count == 0 {
+		count = 1
+	}
+	return 0.25 * float64(count)
+}
+
 // fillLeadingSpans keeps lyric lines at the top of the chart from vanishing
 // when the ASR missed them. They take the time before the first matched line,
 // so a missing first phrase still appears instead of leaving a blank intro.
+// When the video starts later in the chart there is no room for them, and
+// they are left out: the sung line becomes the first line.
 func fillLeadingSpans(lines []Line, out []span) {
 	first := -1
 	for i, line := range lines {
@@ -573,6 +620,13 @@ func fillLeadingSpans(lines []Line, out []span) {
 	}
 	end := out[first].start
 	if end <= 0 {
+		return
+	}
+	// A sung character takes at least a moment; if the gap is shorter than
+	// that, the video starts at the first matched line and the lines above it
+	// are not part of the take.
+	minimum := math.Max(0.35, 0.08*float64(total))
+	if end < minimum {
 		return
 	}
 	cursor := 0.0
