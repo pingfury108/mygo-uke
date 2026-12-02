@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"os"
-	"path/filepath"
 	"strings"
 	"time"
 
@@ -69,7 +68,7 @@ func (a *app) startReanalyze(c *ui.Context) {
 		a.toast(c, "无法重新转写", "先在设置里配置火山 ASR Key")
 		return
 	}
-	source := expandHome(a.proj.Source)
+	source := project.ResolveSource(a.projPath, a.proj.Source)
 	if _, err := os.Stat(source); err != nil {
 		a.toast(c, "无法重新转写", "示例工程没有源文件，请先导入视频")
 		return
@@ -156,7 +155,7 @@ func (a *app) startJob(
 		built, path, err := pipeline.Import(
 			ctx,
 			source,
-			pipeline.FFmpeg{},
+			pipeline.NativeMedia{},
 			transcriber,
 			chart,
 			project.Root(),
@@ -326,14 +325,4 @@ func (a *app) invalidate() {
 	if a.win != nil {
 		a.win.Invalidate()
 	}
-}
-
-func expandHome(path string) string {
-	if strings.HasPrefix(path, "~/") {
-		home, err := os.UserHomeDir()
-		if err == nil {
-			return filepath.Join(home, path[2:])
-		}
-	}
-	return path
 }

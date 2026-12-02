@@ -309,18 +309,6 @@ func Delete(path string) error {
 	return os.RemoveAll(filepath.Dir(path))
 }
 
-// Root is the local project library, overridable for tests and portable use.
-func Root() string {
-	if value := os.Getenv("MYGO_UKE_PROJECTS"); value != "" {
-		return value
-	}
-	dir, err := os.UserConfigDir()
-	if err != nil {
-		dir = "."
-	}
-	return filepath.Join(dir, "mygo-uke", "projects")
-}
-
 // NewDir returns a fresh project directory under root.
 func NewDir(root, title string) string {
 	slug := slugify(title)

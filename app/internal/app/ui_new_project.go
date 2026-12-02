@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"fmt"
 	"path/filepath"
 	"strings"
@@ -106,14 +107,7 @@ func (a *app) newVideoCard(c *ui.Context) {
 
 func (a *app) pickNewVideo() {
 	go func() {
-		paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{
-			Parent: a.win,
-			Title:  "选择弹唱视频",
-			Filters: []mygo.FileFilter{{
-				Name:       "视频或音频",
-				Extensions: []string{"mov", "mp4", "m4v", "mkv", "mp3", "m4a", "wav", "flac"},
-			}},
-		})
+		paths, err := a.pickVideoFiles(context.Background())
 		if err != nil {
 			mygo.RunOnMain(func() {
 				a.sheetErr = err.Error()

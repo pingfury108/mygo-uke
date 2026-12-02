@@ -1,3 +1,5 @@
+//go:build !ios
+
 // Package media wraps the ffmpeg commands the import pipeline needs.
 package media
 

@@ -91,6 +91,7 @@ func Import(
 	if err != nil {
 		return nil, "", err
 	}
+	title := sourceTitle(absolute, duration)
 
 	work, err := os.MkdirTemp("", "mygo-uke-import-*")
 	if err != nil {
@@ -122,17 +123,26 @@ func Import(
 		}
 	}
 
-	title := sourceTitle(absolute, duration)
-	built := fromLines(title, absolute, duration, lines)
+	dir := project.NewDir(root, title)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return nil, "", err
+	}
+	stored, err := archiveSource(dir, absolute)
+	if err != nil {
+		_ = os.RemoveAll(dir)
+		return nil, "", err
+	}
+	built := fromLines(title, stored, duration, lines)
 	if chart != nil {
 		send(report, "对齐曲谱", 0.84)
 		sheet.Apply(built, chart)
 	}
 	built.Warnings = warnings
 	built.RebuildBars()
-	path := filepath.Join(project.NewDir(root, title), "project.json")
+	path := filepath.Join(dir, "project.json")
 	send(report, "保存工程", 0.95)
 	if err := project.Save(path, built); err != nil {
+		_ = os.RemoveAll(dir)
 		return nil, "", err
 	}
 	send(report, "完成", 1)
@@ -221,13 +231,17 @@ func send(report func(Progress), stage string, value float64) {
 	}
 }
 
-// FFmpeg is the production Media implementation.
-type FFmpeg struct{}
+// NativeMedia is the production Media implementation: ffmpeg on desktop and
+// AVFoundation on iOS.
+type NativeMedia struct{}
 
-func (FFmpeg) Duration(ctx context.Context, path string) (float64, error) {
+func (NativeMedia) Duration(ctx context.Context, path string) (float64, error) {
 	return media.Duration(ctx, path)
 }
 
-func (FFmpeg) ExtractPCM(ctx context.Context, source, destination string) error {
+func (NativeMedia) ExtractPCM(ctx context.Context, source, destination string) error {
 	return media.ExtractPCM(ctx, source, destination)
 }
+
+// FFmpeg is the old name of NativeMedia, kept for existing callers.
+type FFmpeg = NativeMedia

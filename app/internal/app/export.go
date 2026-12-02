@@ -25,7 +25,7 @@ func (a *app) startExport(c *ui.Context) {
 		a.toast(c, "无法导出", "这个工程没有源视频")
 		return
 	}
-	source := expandHome(a.proj.Source)
+	source := project.ResolveSource(a.projPath, a.proj.Source)
 	if _, err := os.Stat(source); err != nil {
 		a.toast(c, "无法导出", "示例工程没有源文件，请先导入视频")
 		return
@@ -37,12 +37,7 @@ func (a *app) startExport(c *ui.Context) {
 	p := a.proj
 
 	go func() {
-		path, err := mygo.Dialog.Save(mygo.SaveDialogOptions{
-			Parent:      a.win,
-			Title:       "导出成片",
-			DefaultPath: name,
-			Filters:     []mygo.FileFilter{{Name: "MP4 视频", Extensions: []string{"mp4"}}},
-		})
+		path, err := a.exportTarget(name)
 		if err != nil {
 			mygo.RunOnMain(func() {
 				a.exportErr = err.Error()
@@ -82,6 +77,8 @@ func (a *app) runExport(
 	quality videxport.Quality,
 	writeSRT bool,
 ) {
+	release := mygo.Power.KeepAwake("导出成片", false)
+	defer release()
 	started := time.Now()
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
@@ -125,18 +122,30 @@ func (a *app) runExport(
 			}
 		} else {
 			a.exportProgress = 1
+			srtPath := ""
 			if writeSRT {
-				srtPath := videxport.SRTName(path)
+				srtPath = videxport.SRTName(path)
 				if srtErr := videxport.WriteSRT(p, srtPath); srtErr != nil {
 					a.exportNote = "视频已导出；SRT 写入失败：" + srtErr.Error()
+					srtPath = ""
 				} else if len(p.Lines) > 0 {
 					a.exportNote = "SRT 已写入 " + srtPath
 				} else {
 					a.exportNote = "工程无字幕，未生成 SRT"
+					srtPath = ""
 				}
 			} else if len(p.Lines) > 0 {
 				a.exportNote = "字幕与曲谱已烧进视频"
 			}
+			srtShare := srtPath
+			go func() {
+				if err := shareExport(path, srtShare); err != nil {
+					mygo.RunOnMain(func() {
+						a.exportNote = "导出完成；分享失败：" + err.Error()
+						a.invalidate()
+					})
+				}
+			}()
 		}
 		a.invalidate()
 	})

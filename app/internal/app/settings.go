@@ -104,6 +104,7 @@ func loadSettings() settings {
 	if os.Getenv("MYGO_UKE_SHEET_MODEL") == "" && saved.SheetModel != "" {
 		s.SheetModel = saved.SheetModel
 	}
+	loadSecrets(&s)
 	return s
 }
 
@@ -126,6 +127,8 @@ func (s settings) sheetConfig() sheet.Config {
 }
 
 func (s settings) save() error {
+	saveSecrets(s)
+	stripSecrets(&s)
 	path := settingsPath()
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return err

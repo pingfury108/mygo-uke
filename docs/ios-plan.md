@@ -1,5 +1,28 @@
 # MyGo Uke iOS 实现方案
 
+## 0. 当前进度（2026-11）
+
+已经落地：
+
+- 平台拆分：`media`、`export` 在 iOS 走 AVFoundation，桌面继续走 ffmpeg；
+  `pipeline.NativeMedia` 是两边的统一入口。
+- AVFoundation 桥：`internal/avf`，提供时长、16k PCM、逐帧读取、
+  H.264 编码和音轨合成。
+- iOS 导出：软件栅格化 `render.NewSoftware` + 系统硬件编码 + 音轨合成。
+- 工程自包含：iOS 导入时把视频复制到 `<project>/media/source.<ext>`，
+  `Project.Source` 存相对路径；`project.ResolveSource` 统一解析。
+- iOS 选择器：照片走 `plugins/imagepicker`，文件走系统文档选择器。
+- iOS 导出完成后用 `mygo.Share` 分享视频和可选 SRT。
+- iOS API Key 存 Keychain，不再写进 `settings.json`。
+- iOS 工程目录：`Documents/projects`，可在“文件”app 中访问。
+- `mygo.json` 已加 iOS 方向、文件共享和相册用途说明。
+
+仍未做：
+
+- Metal 离屏渲染（首版用 CPU 栅格化，导出可用但比实时慢）。
+- 后台导出 / 断点续传。
+- 真机签名与 TestFlight（需要 Apple Team ID）。
+
 ## 1. 结论
 
 可以做一个完全在 iPad 上运行的版本，不需要自建渲染服务器。
@@ -409,6 +432,16 @@ Documents/
 
 实际字段以 mygo 0.10 的配置文档为准；如果没有 `plugins` 字段，插件通过 import 自动发现。
 
+构建：
+
+```sh
+cd app
+mygo build -platform ios            # 真机 / TestFlight
+mygo build -platform ios/simulator  # 模拟器
+```
+
+真机首次构建需要在 `app/mygo.json` 的 `ios.team` 填入 Apple Team ID。
+
 资源：
 
 - `resources/darwin-amd64/ffmpeg` 不会进入 iOS 包，因为它是桌面平台目录；
@@ -500,12 +533,9 @@ Documents/
 
 ## 16. 建议的下一步
 
-先做 M0 Spike，不写业务代码：
-
-1. 在 iPad 模拟器跑通当前 app 的 UI 和视频播放。
-2. 用 AVFoundation 读一个竖屏视频的时长和第一帧。
-3. 用 AVAssetWriter 编码 2 秒纯色视频。
-4. 测一下 CPU 渲染 1080×1920 一帧的耗时。
-5. 再决定：CPU 首版，还是直接投入 Metal 路径。
-
-Spike 结果出来后再进入 M1，避免在错误的导出方案上投入。
+1. 用 Apple Team ID 在真机上跑 `mygo build -platform ios`，验证签名、
+   相册选择器、文件共享和分享面板。
+2. 用 1 分钟竖屏视频测一次完整导入与导出，记录耗时和峰值内存。
+3. 如果 CPU 导出慢到不可接受，再评估放开 mygo 的 iOS Metal 路径；
+   在那之前不 fork mygo。
+4. 真机验证通过后补 TestFlight 打包和隐私清单。

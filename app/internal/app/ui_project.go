@@ -3,7 +3,6 @@ package app
 import (
 	"strings"
 
-	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 
 	"mygo-uke/internal/project"
@@ -50,7 +49,7 @@ func (a *app) projectModal(c *ui.Context) {
 					mono(c, a.proj.ChartName, 9.5, pal.text).SingleLine()
 				})
 				if path != "" {
-					ghostButton(c, "预览", func() { _ = mygo.Shell.PreviewItem(path) })
+					ghostButton(c, "预览", func() { _ = previewFile(path) })
 				}
 				ghostButton(c, "更换", func() {
 					a.modal = modalNone

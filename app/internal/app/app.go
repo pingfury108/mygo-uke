@@ -175,6 +175,18 @@ func Run() error {
 			a.cancelExport()
 			a.cancelSheet()
 		})
+		mygo.Power.OnSuspend(func() {
+			a.playing = false
+			if a.player != nil {
+				a.player.Pause()
+			}
+			a.invalidate()
+		})
+		mygo.App.OnMemoryWarning(func() {
+			a.resetChartThumb()
+			a.stagedPreview = nil
+			a.invalidate()
+		})
 	})
 	return mygo.App.Run()
 }

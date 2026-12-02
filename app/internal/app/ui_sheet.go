@@ -384,7 +384,7 @@ func (a *app) chartSourceCard(c *ui.Context) {
 		})
 		if path != "" {
 			ghostButton(c, "预览", func() {
-				if err := mygo.Shell.PreviewItem(path); err != nil {
+				if err := previewFile(path); err != nil {
 					a.sheetErr = "无法预览：" + err.Error()
 					a.invalidate()
 				}
@@ -445,14 +445,7 @@ func (a *app) pickSheetImage() {
 		return
 	}
 	go func() {
-		paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{
-			Parent: a.win,
-			Title:  "导入曲谱图片",
-			Filters: []mygo.FileFilter{{
-				Name:       "曲谱图片",
-				Extensions: []string{"png", "jpg", "jpeg", "webp"},
-			}},
-		})
+		paths, err := a.pickChartImages(context.Background())
 		if err != nil {
 			mygo.RunOnMain(func() {
 				a.sheetErr = err.Error()

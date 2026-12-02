@@ -6,6 +6,8 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/video"
+
+	"mygo-uke/internal/project"
 )
 
 // openPlayerFor loads the project's source into the system video player.
@@ -16,7 +18,7 @@ func (a *app) openPlayerFor(source string) {
 	if source == "" {
 		return
 	}
-	path := expandHome(source)
+	path := project.ResolveSource(a.projPath, source)
 	if _, err := os.Stat(path); err != nil {
 		a.playerErr = err
 		return
